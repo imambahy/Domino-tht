@@ -1,103 +1,171 @@
-import Image from "next/image";
+"use client";
+import React, { useMemo, useRef, useState } from "react";
+import DominoCard from "../components/DominoCard";
+import { Domino, SAMPLE_DOMINOS, normalizeKey } from "../lib/dominoData";
 
-export default function Home() {
+export default function Page() {
+  // save original sample buat reset
+  const originalRef = useRef<Domino[]>(SAMPLE_DOMINOS); //useRef biar ga re render when there's a change
+  const [dominos, setDominos] = useState<Domino[]>(originalRef.current); //dominos tuh state yang menyimpan array saat ini
+  const [inputTotal, setInputTotal] = useState<string>(""); //string soalnya input dari html
+
+  // jumlah double (a === b)
+  const doubleCount = useMemo(
+    () => dominos.filter((d) => d.a === d.b).length,
+    [dominos]
+  );
+
+  // formatted source text, ex: [[6,1], [4,3], ...] ngubah array jadi string
+  const sourceText = useMemo(
+    //useMemo buat ngitung ulang jika dominos berubah
+    () => "[" + dominos.map((d) => `[${d.a},${d.b}]`).join(",") + "]",
+    [dominos] //karna intinya nanti buat render text
+  );
+
+  function sortAsc() {
+    setDominos((prev) => {
+      const copy = [...prev]; //buat copy array nya
+      copy.sort((x, y) => {
+        const tx = x.a + x.b,
+          ty = y.a + y.b; //total masing-masing card
+        if (tx !== ty) return tx - ty; //total (kecil ke besar)
+
+        const xmin = Math.min(x.a, x.b),
+          ymin = Math.min(y.a, y.b);
+        if (xmin !== ymin) return xmin - ymin; //angka terkecil
+
+        return Math.max(x.a, x.b) - Math.max(y.a, y.b); //angka terbesar
+      });
+      return copy;
+    });
+  }
+
+  function sortDesc() {
+    setDominos((prev) => {
+      const copy = [...prev];
+      copy.sort((x, y) => {
+        const tx = x.a + x.b,
+          ty = y.a + y.b;
+        if (tx !== ty) return ty - tx; //total (besar ke kecil)
+
+        const xmin = Math.min(x.a, x.b),
+          ymin = Math.min(y.a, y.b);
+        if (xmin !== ymin) return ymin - xmin; //angka terkecil (besar ke kecil)
+
+        return Math.max(y.a, y.b) - Math.max(x.a, x.b); //angka terbesar (besar ke kecil)
+      });
+      return copy;
+    });
+  }
+
+  function removeDuplicatesAllInstances() {
+    const counts: Record<string, number> = {};
+    dominos.forEach(
+      (d) => (counts[normalizeKey(d)] = (counts[normalizeKey(d)] || 0) + 1)
+    ); //buat count masing-masing card ke dalam counts
+    setDominos((prev) => prev.filter((d) => counts[normalizeKey(d)] === 1)); //filter buat nge remove yang lebih dari 1
+  }
+
+  function flipAll() {
+    setDominos((prev) =>
+      prev.map((d, i) => ({
+        ...d, //directive spread buat copy semua property dari d
+        a: d.b, //flip a dan b dari card tersebut jadi [1,3] menjadi [3,1]
+        b: d.a, //flip a dan b dari card tersebut jadi [1,3] menjadi [3,1]
+        id: `${d.a}-${d.b}-${i}`, //buat id unik untuk react key
+      }))
+    );
+  }
+
+  function removeByTotal() {
+    const val = Number(inputTotal);
+    if (Number.isNaN(val)) return; //validasi input
+    setDominos((prev) => prev.filter((d) => d.a + d.b !== val)); //filter buat nge remove yang totalnya sama dengan input
+    setInputTotal(""); //reset input
+  }
+
+  function resetAll() {
+    setDominos(originalRef.current); //reset ke original
+    setInputTotal(""); //reset input
+  }
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <main className="min-h-screen bg-white p-6">
+      <div className="max-w-3xl mx-auto">
+        <h1 className="text-3xl font-bold mb-4">Dominoes</h1>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+        {/* Source */}
+        <div className="mb-3 rounded border border-gray-200 bg-gray-50 p-3">
+          <div className="text-sm font-semibold mb-2">Source</div>
+          <div className="text-xs font-mono text-gray-700 break-words">
+            {sourceText}
+          </div>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+
+        {/* Double numbers */}
+        <div className="mb-6 rounded border border-gray-200 bg-gray-50 p-3">
+          <div className="text-sm font-semibold mb-2">Double Numbers</div>
+          <div className="text-base text-gray-800">{doubleCount}</div>
+        </div>
+
+        {/* Domino cards */}
+        <div className="flex flex-wrap gap-3 mb-5">
+          {dominos.map((d) => (
+            <DominoCard key={d.id} domino={d} />
+          ))}
+        </div>
+
+        {/* Controls */}
+        <div className="flex flex-wrap gap-2 mb-3">
+          <button
+            onClick={sortAsc}
+            className="px-3 py-2 bg-blue-600 text-white rounded"
+          >
+            Sort (ASC)
+          </button>
+          <button
+            onClick={sortDesc}
+            className="px-3 py-2 bg-blue-600 text-white rounded"
+          >
+            Sort (DESC)
+          </button>
+          <button
+            onClick={flipAll}
+            className="px-3 py-2 bg-blue-600 text-white rounded"
+          >
+            Flip
+          </button>
+          <button
+            onClick={removeDuplicatesAllInstances}
+            className="px-3 py-2 bg-red-600 text-white rounded"
+          >
+            Remove Dup
+          </button>
+          <button
+            onClick={resetAll}
+            className="px-3 py-2 bg-gray-700 text-white rounded"
+          >
+            Reset
+          </button>
+        </div>
+
+        {/* Remove by total */}
+        <div className="mb-6">
+          <input
+            type="number"
+            value={inputTotal}
+            onChange={(e) => setInputTotal(e.target.value)}
+            placeholder="Input Number"
+            className="w-full mb-2 px-3 py-2 border rounded"
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+          <button
+            onClick={removeByTotal}
+            className="px-4 py-2 bg-blue-600 text-white rounded"
+          >
+            Remove
+          </button>
+        </div>
+      </div>
+    </main>
   );
 }
